@@ -18,7 +18,6 @@ Sistema usado pela equipe do escritório para automatizar rotinas fiscais e admi
 **Domínio e integrações**
 - Integração com a API **Integra Contador (SERPRO)** e com o **e-CAC**, usando autenticação por certificado digital A1 (PKCS#12): situação fiscal (SITFIS), DCTFWeb (conferência, assinatura e transmissão), emissão de guias DARF e FGTS e certidões negativas.
 - Processamento de XML fiscal, geração de PDFs (ReportLab/pypdf) e planilhas (openpyxl).
-- Integração com o **Onvio (Thomson Reuters) sem API oficial**: mapeei os endpoints HTTP internos que o próprio front-end do Onvio usa e criei uma **extensão Chrome (Manifest V3)** que captura o JWT da sessão autenticada do usuário. Com esse token, o sistema faz as requisições direto, por fora da interface, para sincronizar empresas, contatos, conversas e tarefas.
 - Integração com **SharePoint/Microsoft 365** para armazenamento e backup de documentos.
 
 **Arquitetura** *(migração para filas em andamento)*
