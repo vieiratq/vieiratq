@@ -11,17 +11,52 @@ Desenvolvo sistemas internos, APIs e automações para o setor contábil e fisca
 
 ### 💼 Experiência em destaque
 
-**🏢 Sistema Huribi** — plataforma interna do escritório *(código privado da empresa)*
-- Centraliza rotinas fiscais: consultas SERPRO (Integra Contador) e e-CAC, guias DARF/FGTS, DCTFWeb, certidões, processamento de XML e geração de PDFs.
-- Arquitetura em containers: gateway **Node.js/Express/TypeScript + Prisma**, API **Python/Flask**, **PostgreSQL**, **Redis** e workers **Celery** separados por tipo de tarefa, com padrão **outbox** para publicar as tarefas na fila.
-- Integrações com Onvio, SharePoint e Microsoft 365. Autenticação com argon2 e 2FA (TOTP), rate limiting, testes automatizados (pytest) e CI no GitHub Actions.
+#### 🏢 Sistema Huribi — plataforma fiscal interna *(código privado da empresa)*
 
-**📊 Sistema BBC** — plataforma para uma contabilidade digital *(código privado)*
-- Site institucional, **Portal do Cliente** (chamados, envio e download de documentos) e **Painel da Contabilidade** para a equipe.
-- API em **Express 5 + TypeScript + Prisma + PostgreSQL**, sessões persistidas no banco, bcrypt, limite de tentativas por IP e senhas de certificados digitais criptografadas com **AES-256-GCM**.
-- Front-end do portal em **React + Tailwind + shadcn/ui** (Vite). Documentos armazenados no **SharePoint** via Microsoft Graph.
-- Atendimento pelo WhatsApp com **WAHA + n8n**, usando webhooks assinados com HMAC.
-- Deploy com **Docker Compose** em VPS, atrás de Nginx e proxy HTTPS.
+Sistema usado pela equipe do escritório para automatizar rotinas fiscais e administrativas das empresas clientes.
+
+**Domínio e integrações**
+- Integração com a API **Integra Contador (SERPRO)** e com o **e-CAC**, usando autenticação por certificado digital A1 (PKCS#12): situação fiscal (SITFIS), DCTFWeb (conferência, assinatura e transmissão), emissão de guias DARF e FGTS e certidões negativas.
+- Processamento de XML fiscal, geração de PDFs (ReportLab/pypdf) e planilhas (openpyxl).
+- Integrações com **Onvio** (empresas, contatos, conversas e tarefas) e **SharePoint/Microsoft 365** (armazenamento e backup de documentos).
+
+**Arquitetura** *(migração para filas em andamento)*
+- Serviços em **Docker Compose**: front-end servido por **Nginx**, gateway **Node.js + Express 5 + TypeScript + Prisma** (autenticação, permissões e sessões) e API **Python/Flask** com as rotinas fiscais.
+- Processamento assíncrono com **Celery + Redis**, com 3 filas isoladas (`fiscal`, `xml`, `geral`) e um worker dedicado para cada uma, para que uma consulta lenta ao SERPRO não trave o processamento de XML.
+- **Transactional outbox** no **PostgreSQL**: a tarefa e o evento são gravados na mesma transação, e um publicador lê com `SELECT ... FOR UPDATE SKIP LOCKED` e envia para o Redis. Se o broker cair, nenhum pedido se perde.
+- Workers com `acks_late`, `prefetch=1` e `reject_on_worker_lost`: uma tarefa só sai da fila depois de concluída, e se o worker morrer ela volta para a fila.
+- Serviço de dados **somente leitura** para um agente de IA no **n8n**, com consultas fixas, colunas permitidas e filtro de dados sensíveis.
+
+**Segurança e qualidade**
+- Senhas com **Argon2**, **2FA (TOTP)**, login Microsoft, rate limiting no gateway e validação dos arquivos enviados.
+- **372 testes** (pytest) em 32 módulos, usando SQLite temporário e credenciais fictícias. Nenhum teste toca SERPRO ou dados reais.
+- **CI no GitHub Actions**: lint (ruff), pytest, type-check (`tsc`), `pip-audit`, `npm audit` e varredura de segredos com **gitleaks** em todo push/PR, mais uma execução semanal para pegar CVEs novas.
+- Rotinas de backup e restauração documentadas.
+
+#### 📊 Sistema BBC — plataforma para uma contabilidade digital *(código privado)*
+
+Interface principal entre os clientes e a equipe da contabilidade. Os cálculos continuam no Domínio; o sistema recebe, organiza e encaminha informações, documentos e solicitações.
+
+**Produto**
+- **Site institucional**, **Portal do Cliente** (chamados rastreáveis com status e histórico, envio e download de documentos, pendências) e **Painel da Contabilidade** com controle de acesso por perfil (cliente, contador, administrador).
+- Assistente de atendimento com consulta de CNPJ, cache das respostas e limite de consultas.
+
+**Back-end**
+- API **Express 5 + TypeScript (ESM) + Prisma ORM + PostgreSQL**, com migrações SQL versionadas.
+- Sessões com `express-session` persistidas no PostgreSQL (`connect-pg-simple`), senhas com **bcrypt** e rate limiting por IP no login.
+- Senhas de certificados digitais criptografadas em repouso com **AES-256-GCM**. A chave fica só em variável de ambiente.
+- Upload de documentos com **Multer** e armazenamento no **SharePoint** via **Microsoft Graph**.
+- WhatsApp via **WAHA** (engine NOWEB) + **n8n**: as mensagens chegam por **webhook assinado com HMAC** e são gravadas em um banco separado de leads.
+- Testes de rotas, middlewares e serviços com o test runner nativo do Node (`node:test` + tsx).
+
+**Front-end**
+- Portal do Cliente em **React 19 + Vite + Tailwind CSS 4 + shadcn/ui**, testado com Vitest. Landing page em HTML/CSS/JS puro.
+
+**Infra e segurança**
+- **Docker Compose** em VPS. Banco, API e painéis expostos apenas em `127.0.0.1` ou na rede interna do Docker.
+- **Nginx** consulta a API (`/api/sessao`) antes de entregar páginas protegidas: a autorização é feita no servidor, não escondendo botão no front.
+- Proxy HTTPS (Caddy/Cloudflare Tunnel) na borda, cabeçalhos de segurança e acesso administrativo ao WAHA apenas por túnel SSH.
+- Decisões técnicas registradas em ADRs (`DECISOES.md`), com data, motivo e status.
 
 ---
 
